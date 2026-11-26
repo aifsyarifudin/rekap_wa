@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rekap Otomatis WA - Pra EBTAQ</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+        body {
+            background-color: #e5ddd5;
+            margin: 0;
+            padding: 16px;
+            display: flex;
+            justify-content: center;
+        }
+        .container {
+            background-color: #ffffff;
+            width: 100%;
+            max-width: 480px;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+        .header {
+            background-color: #075e54;
+            color: white;
+            padding: 16px;
+            text-align: center;
+        }
+        .header h2 {
+            margin: 0;
+            font-size: 18px;
+        }
+        .header p {
+            margin: 4px 0 0;
+            font-size: 12px;
+            opacity: 0.85;
+        }
+        .content {
+            padding: 16px;
+        }
+        label {
+            font-weight: 600;
+            font-size: 14px;
+            color: #333;
+            display: block;
+            margin-bottom: 6px;
+        }
+        textarea {
+            width: 100%;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            padding: 10px;
+            font-size: 14px;
+            resize: vertical;
+            outline: none;
+        }
+        textarea:focus {
+            border-color: #25d366;
+        }
+        .btn-group {
+            display: flex;
+            gap: 8px;
+            margin: 10px 0 16px;
+        }
+        button {
+            flex: 1;
+            padding: 10px 12px;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+        button:active {
+            opacity: 0.8;
+        }
+        .btn-paste {
+            background-color: #128c7e;
+            color: white;
+        }
+        .btn-clear {
+            background-color: #f1f1f1;
+            color: #333;
+            flex: 0.4;
+        }
+        .summary-box {
+            background-color: #dcf8c6;
+            border-left: 4px solid #25d366;
+            padding: 12px;
+            border-radius: 6px;
+            margin-bottom: 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .summary-box span {
+            font-size: 14px;
+            color: #075e54;
+            font-weight: 600;
+        }
+        .summary-box strong {
+            font-size: 20px;
+            color: #075e54;
+        }
+        .btn-wa {
+            background-color: #25d366;
+            color: white;
+            width: 100%;
+            padding: 14px;
+            font-size: 15px;
+            margin-top: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        .btn-copy {
+            background-color: #34b7f1;
+            color: white;
+            width: 100%;
+            padding: 10px;
+            font-size: 14px;
+            margin-top: 8px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h2>Rekap Otomatis Data WA</h2>
+        <p>Copy dari WA &rarr; Paste &rarr; Otomatis Hitung & Share</p>
+    </div>
+
+    <div class="content">
+        <label for="inputData">1. Tempel (Paste) Teks dari WhatsApp:</label>
+        <textarea id="inputData" rows="7" placeholder="Contoh:
+KORCAM YANG SUDAH UNGGAH NILAI PRA EBTAQ
+
+1. Cijeungjing : 43 Peserta
+2. Jatinagara : 5 Peserta
+3. Ciamis : 12 Peserta"></textarea>
+
+        <div class="btn-group">
+            <button class="btn-paste" onclick="tempelTeks()">📋 Tempel (Paste)</button>
+            <button class="btn-clear" onclick="hapusTeks()">Hapus</button>
+        </div>
+
+        <div class="summary-box">
+            <span>Total Keseluruhan:</span>
+            <strong id="totalAngka">0 Peserta</strong>
+        </div>
+
+        <label for="outputData">2. Hasil Format Siap Kirim:</label>
+        <textarea id="outputData" rows="9" readonly></textarea>
+
+        <button class="btn-wa" onclick="shareKeWA()">📤 Share Langsung ke WhatsApp</button>
+        <button class="btn-copy" onclick="copyHasil()">📄 Salin Teks Hasil</button>
+    </div>
+</div>
+
+<script>
+    const inputEl = document.getElementById('inputData');
+    const outputEl = document.getElementById('outputData');
+    const totalEl = document.getElementById('totalAngka');
+
+    // Jalankan perhitungan setiap kali teks diketik atau di-paste
+    inputEl.addEventListener('input', prosesData);
+
+    async function tempelTeks() {
+        try {
+            const text = await navigator.clipboard.readText();
+            inputEl.value = text;
+            prosesData();
+        } catch (err) {
+            alert('Gagal tempel otomatis. Silakan tekan tahan di kotak atas lalu pilih Tempel/Paste.');
+        }
+    }
+
+    function hapusTeks() {
+        inputEl.value = '';
+        outputEl.value = '';
+        totalEl.innerText = '0 Peserta';
+    }
+
+    function prosesData() {
+        const rawText = inputEl.value;
+        if (!rawText.trim()) {
+            outputEl.value = '';
+            totalEl.innerText = '0 Peserta';
+            return;
+        }
+
+        const lines = rawText.split('\n');
+        let total = 0;
+        let hasilBaris = [];
+        let satuanTerdeteksi = 'Peserta';
+        let indexTerakhirItem = -1;
+
+        lines.forEach(line => {
+            let trimmed = line.trim();
+
+            // Lewati baris total lama jika user menempel hasil rekap sebelumnya
+            if (/^(\*?total|\*?jumlah)/i.test(trimmed)) {
+                return;
+            }
+
+            // Cari pola baris bernomor: "1. Cijeungjing : 43 Peserta" atau "1. Cijeungjing 43"
+            const matchItem = trimmed.match(/^(\d+[\.\)\-]\s*)(.+?)[:\-\s]+(\d+)\s*(.*)$/);
+
+            if (matchItem) {
+                const nomor = matchItem[1].trim();
+                const nama = matchItem[2].trim();
+                const angka = parseInt(matchItem[3], 10);
+                const satuan = matchItem[4].trim();
+
+                if (!isNaN(angka)) {
+                    total += angka;
+                    if (satuan) satuanTerdeteksi = satuan;
+                    hasilBaris.push(`${nomor} ${nama} : ${angka} ${satuan || satuanTerdeteksi}`);
+                    indexTerakhirItem = hasilBaris.length - 1;
+                }
+            } else {
+                // Pertahankan judul atau baris catatan (kecuali baris kosong tanpa angka di akhir daftar)
+                if (trimmed !== '' && !/^\d+[\.\)\-]\s*$/.test(trimmed)) {
+                    hasilBaris.push(trimmed);
+                } else if (trimmed === '' && hasilBaris.length > 0 && hasilBaris[hasilBaris.length - 1] !== '') {
+                    hasilBaris.push('');
+                }
+            }
+        });
+
+        // Bersihkan baris kosong di bagian paling bawah
+        while (hasilBaris.length > 0 && hasilBaris[hasilBaris.length - 1] === '') {
+            hasilBaris.pop();
+        }
+
+        // Update tampilan angka total di kartu ringkasan
+        totalEl.innerText = `${total.toLocaleString('id-ID')} ${satuanTerdeteksi}`;
+
+        // Sisipkan baris TOTAL tepat setelah baris item terakhir (sebelum catatan penutup)
+        if (hasilBaris.length > 0) {
+            const barisTotal = `*TOTAL KESELURUHAN : ${total.toLocaleString('id-ID')} ${satuanTerdeteksi}*`;
+
+            if (indexTerakhirItem !== -1) {
+                hasilBaris.splice(indexTerakhirItem + 1, 0, '', barisTotal, '');
+            } else {
+                hasilBaris.push('', barisTotal);
+            }
+
+            // Rapikan baris kosong ganda
+            const hasilBersih = [];
+            hasilBaris.forEach(b => {
+                if (b === '' && hasilBersih[hasilBersih.length - 1] === '') return;
+                hasilBersih.push(b);
+            });
+
+            outputEl.value = hasilBersih.join('\n').trim();
+        } else {
+            outputEl.value = '';
+        }
+    }
+
+    function shareKeWA() {
+        const teks = outputEl.value;
+        if (!teks.trim()) {
+            alert('Belum ada data yang diproses!');
+            return;
+        }
+        const url = `https://api.whatsapp.com/send?text=${encodeURIComponent(teks)}`;
+        window.open(url, '_blank');
+    }
+
+    function copyHasil() {
+        const teks = outputEl.value;
+        if (!teks.trim()) return;
+        navigator.clipboard.writeText(teks);
+        alert('Hasil berhasil disalin! Silakan paste di WA.');
+    }
+</script>
+
+</body>
+</html>
